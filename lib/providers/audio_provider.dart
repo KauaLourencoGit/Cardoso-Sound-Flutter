@@ -162,7 +162,7 @@ class AudioProvider extends ChangeNotifier {
       }
       final Duration? loadedDuration = await _player
           .setUrl(song.audioUrl)
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
       if (loadedDuration != null && loadedDuration > Duration.zero) {
         _duration = loadedDuration;
       }
@@ -170,13 +170,17 @@ class AudioProvider extends ChangeNotifier {
       _isPlaying = true;
       notifyListeners();
       unawaited(_player.play());
-    } catch (_) {
-      // Caso o dispositivo esteja totalmente offline, ativa simulação suave para não travar a apresentação.
+    } catch (e) {
+      debugPrint(
+        '[AudioProvider] Falha ao reproduzir "${song.title}" (${song.audioUrl}): $e',
+      );
+      // Caso o dispositivo esteja totalmente offline ou o stream falhe, ativa simulação suave.
       _usingSimulatedPlayback = true;
       _isLoading = false;
       _isPlaying = true;
-      _lastError =
-          'Áudio em modo simulação (verifique a conexão de rede do emulador).';
+      _lastError = song.audioUrl.isEmpty
+          ? 'Faixa sem URL de áudio configurada na API (modo simulação).'
+          : 'Áudio em modo simulação (verifique a URL do stream ou a rede do emulador).';
       _startFallbackTimer();
       notifyListeners();
     }

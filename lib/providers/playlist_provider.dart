@@ -9,9 +9,12 @@ import '../services/mock_catalog_data.dart';
 /// Inicia com 3 playlists mockadas para garantir uma biblioteca rica desde a primeira abertura
 /// e sincroniza em segundo plano com a `cardoso-sound-api` quando autenticado.
 class PlaylistProvider extends ChangeNotifier {
+  static const Set<String> _seedIds = <String>{'pl-01', 'pl-02', 'pl-03'};
+
   final ApiService _apiService;
   final List<Playlist> _playlists = <Playlist>[];
   int _idCounter = 100;
+  bool _hasUserModifiedSeeds = false;
 
   PlaylistProvider({
     required ApiService apiService,
@@ -26,6 +29,46 @@ class PlaylistProvider extends ChangeNotifier {
   List<Playlist> get playlists => List<Playlist>.unmodifiable(_playlists);
 
   int get totalPlaylists => _playlists.length;
+
+  /// Sincroniza playlists com o catálogo carregado da API:
+  /// - Se o usuário estiver autenticado, busca as playlists reais em `GET /api/v1/playlists`.
+  /// - Caso contrário (modo catálogo público), atualiza as playlists iniciais para usar
+  ///   as faixas reais vindas da API em vez das faixas mockadas.
+  Future<void> syncWithCatalog(
+    List<Song> catalogSongs, {
+    required bool isFromApi,
+  }) async {
+    if (!isFromApi || catalogSongs.isEmpty) return;
+
+    if (_apiService.isAuthenticated) {
+      final List<Playlist>? remote = await _apiService.fetchRemotePlaylists();
+      if (remote != null && remote.isNotEmpty) {
+        final List<Playlist> unsyncedUserPlaylists = _playlists
+            .where((Playlist p) => !p.isSyncedWithApi && !_seedIds.contains(p.id))
+            .toList();
+        _playlists
+          ..clear()
+          ..addAll(remote)
+          ..addAll(unsyncedUserPlaylists);
+        notifyListeners();
+        return;
+      }
+    }
+
+    if (!_hasUserModifiedSeeds) {
+      final List<Playlist> customPlaylists = _playlists
+          .where((Playlist p) => !_seedIds.contains(p.id))
+          .toList();
+      final List<Playlist> refreshedSeeds = MockCatalogData.initialPlaylists(
+        catalogSongs,
+      );
+      _playlists
+        ..clear()
+        ..addAll(customPlaylists)
+        ..addAll(refreshedSeeds);
+      notifyListeners();
+    }
+  }
 
   /// READ: Busca uma playlist específica por ID.
   Playlist? getById(String id) {
@@ -105,6 +148,9 @@ class PlaylistProvider extends ChangeNotifier {
     if (index == -1) return false;
 
     final Playlist current = _playlists[index];
+    if (_seedIds.contains(id)) {
+      _hasUserModifiedSeeds = true;
+    }
     _playlists[index] = current.copyWith(
       name: name.trim(),
       description: description.trim(),
@@ -130,6 +176,9 @@ class PlaylistProvider extends ChangeNotifier {
     final Playlist current = _playlists[index];
     final bool alreadyExists = current.songs.any((Song s) => s.id == song.id);
     if (alreadyExists) return false;
+    if (_seedIds.contains(playlistId)) {
+      _hasUserModifiedSeeds = true;
+    }
 
     final List<Song> updatedSongs = <Song>[...current.songs, song];
     _playlists[index] = current.copyWith(
@@ -155,6 +204,9 @@ class PlaylistProvider extends ChangeNotifier {
         .where((Song s) => s.id != songId)
         .toList();
     if (updatedSongs.length == current.songs.length) return false;
+    if (_seedIds.contains(playlistId)) {
+      _hasUserModifiedSeeds = true;
+    }
 
     _playlists[index] = current.copyWith(
       songs: updatedSongs,
@@ -174,6 +226,9 @@ class PlaylistProvider extends ChangeNotifier {
     if (index == -1) return false;
 
     final Playlist removed = _playlists.removeAt(index);
+    if (_seedIds.contains(id)) {
+      _hasUserModifiedSeeds = true;
+    }
     notifyListeners();
 
     if (removed.isSyncedWithApi) {

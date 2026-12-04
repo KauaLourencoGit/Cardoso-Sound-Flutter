@@ -24,17 +24,39 @@ class _ArtistPickerScreenState extends State<ArtistPickerScreen> {
     super.initState();
     final CatalogProvider catalog = context.read<CatalogProvider>();
     _selectedIds.addAll(catalog.favoriteArtistIds);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (!catalog.isConnectedToApi && !catalog.isLoading) {
+        await catalog.loadCatalog();
+        if (!mounted) return;
+        final Set<String> validIds = catalog.artists
+            .map((Artist a) => a.id)
+            .toSet();
+        setState(() {
+          _selectedIds.removeWhere((String id) => !validIds.contains(id));
+        });
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final CatalogProvider catalog = context.watch<CatalogProvider>();
+    final Set<String> validArtistIds = catalog.artists
+        .map((Artist a) => a.id)
+        .toSet();
+    final int validSelectedCount = _selectedIds
+        .where(validArtistIds.contains)
+        .length;
     final List<Artist> filteredArtists = catalog.artists.where((Artist a) {
       if (_searchQuery.trim().isEmpty) return true;
       return a.name.toLowerCase().contains(_searchQuery.trim().toLowerCase());
     }).toList();
 
-    final bool canContinue = _selectedIds.length >= 3;
+    final int requiredCount = catalog.artists.length < 3
+        ? catalog.artists.length
+        : 3;
+    final bool canContinue = validSelectedCount >= requiredCount;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -239,8 +261,8 @@ class _ArtistPickerScreenState extends State<ArtistPickerScreen> {
                       ),
                       child: Text(
                         canContinue
-                            ? 'Continuar (${_selectedIds.length})'
-                            : 'Selecione mais ${3 - _selectedIds.length}',
+                            ? 'Continuar ($validSelectedCount)'
+                            : 'Selecione mais ${requiredCount - validSelectedCount}',
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 14.5,

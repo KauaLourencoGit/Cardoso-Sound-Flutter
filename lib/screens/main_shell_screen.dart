@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../core/theme/app_colors.dart';
 import '../providers/audio_provider.dart';
 import '../providers/catalog_provider.dart';
+import '../providers/playlist_provider.dart';
 import '../widgets/mini_player.dart';
 import 'full_player_screen.dart';
 import 'home_screen.dart';
@@ -25,8 +26,16 @@ class _MainShellScreenState extends State<MainShellScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<CatalogProvider>().loadCatalog();
+      _loadInitialData();
     });
+  }
+
+  Future<void> _loadInitialData() async {
+    final CatalogProvider catalog = context.read<CatalogProvider>();
+    final PlaylistProvider playlists = context.read<PlaylistProvider>();
+    final bool connected = await catalog.loadCatalog();
+    if (!mounted) return;
+    await playlists.syncWithCatalog(catalog.songs, isFromApi: connected);
   }
 
   @override

@@ -1,3 +1,5 @@
+import '../core/constants/api_constants.dart';
+
 /// Modelo de Artista compatível com `GET /api/v1/artists` da `cardoso-sound-api`.
 class Artist {
   final String id;
@@ -15,12 +17,27 @@ class Artist {
   });
 
   factory Artist.fromJson(Map<String, dynamic> json) {
+    final dynamic countObj = json['_count'];
+    final int parsedTrackCount =
+        (json['trackCount'] as num?)?.toInt() ??
+        (json['track_count'] as num?)?.toInt() ??
+        (countObj is Map<String, dynamic>
+            ? (countObj['tracks'] as num?)?.toInt()
+            : null) ??
+        0;
+
+    final String? rawAvatar =
+        json['avatarUrl']?.toString() ??
+        json['avatar_url']?.toString() ??
+        json['imageUrl']?.toString() ??
+        json['image_url']?.toString();
+
     return Artist(
       id: (json['id'] ?? '').toString(),
       name: (json['name'] ?? 'Artista Desconhecido').toString(),
       bio: json['bio']?.toString(),
-      avatarUrl: json['avatarUrl']?.toString() ?? json['avatar_url']?.toString(),
-      trackCount: (json['trackCount'] as num?)?.toInt() ?? 0,
+      avatarUrl: ApiConstants.resolveMediaUrl(rawAvatar),
+      trackCount: parsedTrackCount,
     );
   }
 

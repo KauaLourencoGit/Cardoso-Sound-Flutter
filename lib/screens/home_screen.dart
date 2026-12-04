@@ -7,6 +7,7 @@ import '../models/song.dart';
 import '../providers/audio_provider.dart';
 import '../providers/catalog_provider.dart';
 import '../providers/playlist_provider.dart';
+import '../widgets/api_connection_sheet.dart';
 import '../widgets/artwork_image.dart';
 import '../widgets/playlist_card.dart';
 import '../widgets/playlist_form_sheet.dart';
@@ -24,6 +25,13 @@ class HomeScreen extends StatelessWidget {
     if (hour >= 5 && hour < 12) return 'Bom dia';
     if (hour >= 12 && hour < 18) return 'Boa tarde';
     return 'Boa noite';
+  }
+
+  Future<void> _syncAll(BuildContext context) async {
+    final CatalogProvider catalog = context.read<CatalogProvider>();
+    final PlaylistProvider playlists = context.read<PlaylistProvider>();
+    final bool connected = await catalog.loadCatalog();
+    await playlists.syncWithCatalog(catalog.songs, isFromApi: connected);
   }
 
   @override
@@ -94,7 +102,7 @@ class HomeScreen extends StatelessWidget {
       body: RefreshIndicator(
         color: AppColors.brandOrange,
         backgroundColor: AppColors.surfaceElevated,
-        onRefresh: catalog.loadCatalog,
+        onRefresh: () => _syncAll(context),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: <Widget>[
@@ -134,36 +142,56 @@ class HomeScreen extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(height: 3),
-                                  Row(
-                                    children: <Widget>[
-                                      Container(
-                                        width: 7,
-                                        height: 7,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: catalog.isConnectedToApi
-                                              ? AppColors.spotifyGreen
-                                              : AppColors.brandOrange,
-                                        ),
+                                  GestureDetector(
+                                    onTap: () =>
+                                        ApiConnectionSheet.show(context),
+                                    behavior: HitTestBehavior.opaque,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 2,
                                       ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        catalog.isConnectedToApi
-                                            ? 'API Cardoso Sound conectada'
-                                            : 'Catálogo offline pronto',
-                                        style: const TextStyle(
-                                          color: AppColors.textSecondary,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                        ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: <Widget>[
+                                          Container(
+                                            width: 7,
+                                            height: 7,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: catalog.isConnectedToApi
+                                                  ? AppColors.spotifyGreen
+                                                  : AppColors.brandOrange,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: Text(
+                                              catalog.isConnectedToApi
+                                                  ? 'API Cardoso Sound conectada'
+                                                  : 'Catálogo offline pronto',
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: AppColors.textSecondary,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          const Icon(
+                                            Icons.tune_rounded,
+                                            size: 13,
+                                            color: AppColors.textMuted,
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                             IconButton(
-                              onPressed: catalog.loadCatalog,
+                              onPressed: () => _syncAll(context),
                               tooltip: 'Sincronizar catálogo',
                               icon: catalog.isLoading
                                   ? const SizedBox(

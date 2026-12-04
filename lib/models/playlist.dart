@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/constants/api_constants.dart';
 import 'song.dart';
 
 /// Modelo de Playlist para o CRUD completo (local + sincronização opcional com a API).
@@ -77,24 +78,44 @@ class Playlist {
 
   factory Playlist.fromJson(Map<String, dynamic> json) {
     final List<dynamic> rawTracks =
-        (json['tracks'] as List<dynamic>?) ?? const <dynamic>[];
-    final List<Song> parsedSongs = rawTracks
-        .whereType<Map<String, dynamic>>()
-        .map(Song.fromJson)
-        .toList();
+        (json['tracks'] as List<dynamic>?) ??
+        (json['songs'] as List<dynamic>?) ??
+        (json['playlistTracks'] as List<dynamic>?) ??
+        const <dynamic>[];
+    final List<Song> parsedSongs = <Song>[];
+    for (final dynamic item in rawTracks) {
+      if (item is Map<String, dynamic>) {
+        final dynamic nested = item['track'];
+        if (nested is Map<String, dynamic>) {
+          parsedSongs.add(Song.fromJson(nested));
+        } else {
+          parsedSongs.add(Song.fromJson(item));
+        }
+      }
+    }
+
+    final String? rawCover =
+        json['coverUrl']?.toString() ?? json['cover_url']?.toString();
 
     return Playlist(
       id: (json['id'] ?? '').toString(),
       name: (json['name'] ?? 'Playlist sem nome').toString(),
       description: (json['description'] ?? '').toString(),
-      coverUrl: json['coverUrl']?.toString(),
+      coverUrl: ApiConstants.resolveMediaUrl(rawCover),
       songs: parsedSongs,
-      likesCount: (json['likesCount'] as num?)?.toInt() ?? 0,
+      likesCount:
+          (json['likesCount'] as num?)?.toInt() ??
+          (json['likes_count'] as num?)?.toInt() ??
+          0,
       createdAt:
-          DateTime.tryParse((json['createdAt'] ?? '').toString()) ??
+          DateTime.tryParse(
+            (json['createdAt'] ?? json['created_at'] ?? '').toString(),
+          ) ??
           DateTime.now(),
       updatedAt:
-          DateTime.tryParse((json['updatedAt'] ?? '').toString()) ??
+          DateTime.tryParse(
+            (json['updatedAt'] ?? json['updated_at'] ?? '').toString(),
+          ) ??
           DateTime.now(),
       isSyncedWithApi: true,
     );

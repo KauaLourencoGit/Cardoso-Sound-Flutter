@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/constants/api_constants.dart';
 import '../core/theme/app_colors.dart';
 import '../models/song.dart';
 import '../providers/audio_provider.dart';
@@ -230,7 +229,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                   delegate: SliverChildBuilderDelegate(
                     (BuildContext context, int index) {
-                      final String genre = ApiConstants.officialGenres[index];
+                      final String genre = catalog.genres[index];
                       final int count = catalog.countByGenre(genre);
                       return _GenreCard(
                         genreSlug: genre,
@@ -238,7 +237,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         onTap: () => setState(() => _selectedGenre = genre),
                       );
                     },
-                    childCount: ApiConstants.officialGenres.length,
+                    childCount: catalog.genres.length,
                   ),
                 ),
               ),

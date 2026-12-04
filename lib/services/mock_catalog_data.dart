@@ -379,21 +379,32 @@ class MockCatalogData {
   static List<Playlist> initialPlaylists(List<Song> catalog) {
     final List<Song> source = catalog.isNotEmpty ? catalog : songs;
     List<Song> pick(List<int> indices) {
-      return indices
-          .where((int i) => i >= 0 && i < source.length)
-          .map((int i) => source[i])
-          .toList();
+      final List<Song> picked = <Song>[];
+      final Set<String> seen = <String>{};
+      for (final int i in indices) {
+        if (source.isEmpty) break;
+        final Song candidate = source[i % source.length];
+        if (seen.add(candidate.id)) {
+          picked.add(candidate);
+        }
+      }
+      return picked;
     }
+
+    final List<Song> mixSongs = pick(<int>[0, 1, 2, 9]);
+    final List<Song> roadtripSongs = pick(<int>[5, 6, 7, 10, 12]);
+    final List<Song> studySongs = pick(<int>[16, 17, 14, 15, 3]);
 
     final DateTime now = DateTime.now();
     return <Playlist>[
       Playlist(
         id: 'pl-01',
         name: '1 (Remastered) Mix',
-        description: 'Clássicos inesquecíveis de rock e pop selecionados no Cardoso Sound.',
-        coverUrl: source.isNotEmpty ? source[0].coverUrl : null,
+        description:
+            'Clássicos inesquecíveis de rock e pop selecionados no Cardoso Sound.',
+        coverUrl: mixSongs.isNotEmpty ? mixSongs.first.coverUrl : null,
         accentColorValue: 0xFFA82A1E,
-        songs: pick(<int>[0, 1, 2, 9]),
+        songs: mixSongs,
         likesCount: 12,
         createdAt: now.subtract(const Duration(days: 14)),
         updatedAt: now.subtract(const Duration(days: 1)),
@@ -401,10 +412,12 @@ class MockCatalogData {
       Playlist(
         id: 'pl-02',
         name: 'Roadtrip',
-        description: 'Trilha sonora perfeita para pegar a estrada com o som no máximo.',
-        coverUrl: source.length > 5 ? source[5].coverUrl : null,
+        description:
+            'Trilha sonora perfeita para pegar a estrada com o som no máximo.',
+        coverUrl:
+            roadtripSongs.isNotEmpty ? roadtripSongs.first.coverUrl : null,
         accentColorValue: 0xFFD8611B,
-        songs: pick(<int>[5, 6, 7, 10, 12]),
+        songs: roadtripSongs,
         likesCount: 7,
         createdAt: now.subtract(const Duration(days: 9)),
         updatedAt: now.subtract(const Duration(days: 2)),
@@ -412,10 +425,11 @@ class MockCatalogData {
       Playlist(
         id: 'pl-03',
         name: 'Study & Focus',
-        description: 'Lo-Fi, jazz suave e batidas calmas para estudar e programar.',
-        coverUrl: source.length > 16 ? source[16].coverUrl : null,
+        description:
+            'Lo-Fi, jazz suave e batidas calmas para estudar e programar.',
+        coverUrl: studySongs.isNotEmpty ? studySongs.first.coverUrl : null,
         accentColorValue: 0xFF0E5A68,
-        songs: pick(<int>[16, 17, 14, 15, 3]),
+        songs: studySongs,
         likesCount: 5,
         createdAt: now.subtract(const Duration(days: 4)),
         updatedAt: now,
